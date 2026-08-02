@@ -2,7 +2,13 @@ from __future__ import annotations
 
 import base64
 import logging
+import os
+from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING
+import wave
+
+import numpy as np
 
 from openai.types.realtime import (
     InputAudioBufferAppendEvent,
@@ -18,7 +24,10 @@ from speech_to_speech.api.openai_realtime.utils import resample
 from speech_to_speech.pipeline.events import SpeechStartedEvent, SpeechStoppedEvent
 
 if TYPE_CHECKING:
-    from speech_to_speech.api.openai_realtime.service import ServerEvent
+    from speech_to_speech.api.openai_realtime.service import (
+        DebugInputAudioChannelsAppendEvent,
+        ServerEvent,
+    )
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +90,15 @@ class AudioHandler(RealtimeBaseHandler):
             chunk = pcm_bytes[i : i + CHUNK_SIZE_BYTES]
             if len(chunk) == CHUNK_SIZE_BYTES:
                 chunks.append(chunk)
+                st.audio_debug_pcm.extend(chunk)
+                samples = np.frombuffer(chunk, dtype=np.int16).astype(np.int32)
+                if samples.size:
+                    abs_peak = int(np.max(np.abs(samples)))
+                    if abs_peak > st.audio_metric_peak_abs:
+                        st.audio_metric_peak_abs = abs_peak
+                    st.audio_metric_sample_count += int(samples.size)
+                    st.audio_metric_sum += int(np.sum(samples, dtype=np.int64))
+                    st.audio_metric_sumsq += float(np.sum(samples.astype(np.float64) ** 2))
             else:
                 st.audio_remainder = chunk
                 break
@@ -89,7 +107,40 @@ class AudioHandler(RealtimeBaseHandler):
 
         if chunks:
             st.audio_buffer_has_data = True
+            st.audio_buffer_chunk_count += len(chunks)
+            st.audio_buffer_total_bytes += len(chunks) * CHUNK_SIZE_BYTES
         return chunks
+
+    def handle_debug_audio_channels_append(self, conn_id: str, event: "DebugInputAudioChannelsAppendEvent") -> None:
+        """Decode debug interleaved PCM16 channels and store per-channel buffers."""
+        try:
+            raw = base64.b64decode(event.audio)
+        except Exception as e:
+            logger.error(f"Debug channel base64 decode error: {e}")
+            return
+
+        st = self._state(conn_id)
+        channels = event.channels
+        if channels <= 0:
+            logger.warning("Ignoring debug channel payload with invalid channel count: %s", channels)
+            return
+        bytes_per_frame = channels * BYTES_PER_SAMPLE
+        if len(raw) % bytes_per_frame != 0:
+            logger.warning(
+                "Ignoring debug channel payload with invalid length=%d for channels=%d",
+                len(raw),
+                channels,
+            )
+            return
+
+        st.audio_debug_ch_rate = event.sample_rate or PIPELINE_SAMPLE_RATE
+        samples = np.frombuffer(raw, dtype=np.int16)
+        if samples.size == 0:
+            return
+        frames = samples.reshape((-1, channels))
+        keep = min(4, channels)
+        for ch in range(keep):
+            st.audio_debug_ch_pcm[ch].extend(frames[:, ch].astype(np.int16).tobytes())
 
     def handle_audio_commit(self, conn_id: str) -> RealtimeErrorEvent | None:
         """Commit the audio buffer. Returns an error if no audio was appended."""
@@ -99,9 +150,84 @@ class AudioHandler(RealtimeBaseHandler):
                 message="Input audio buffer is empty, nothing to commit.",
                 _type="input_audio_buffer_commit_empty",
             )
+        dump_path = self._maybe_dump_commit_wav(conn_id)
+        channel_dump_paths = self._maybe_dump_commit_channel_wavs(conn_id)
+        logger.info(
+            "Audio buffer committed: chunks=%d bytes=%d remainder=%d peak=%d rms=%.1f dc=%.1f",
+            st.audio_buffer_chunk_count,
+            st.audio_buffer_total_bytes,
+            len(st.audio_remainder),
+            st.audio_metric_peak_abs,
+            (st.audio_metric_sumsq / st.audio_metric_sample_count) ** 0.5 if st.audio_metric_sample_count else 0.0,
+            (st.audio_metric_sum / st.audio_metric_sample_count) if st.audio_metric_sample_count else 0.0,
+        )
+        if dump_path is not None:
+            logger.info("Audio buffer WAV dump: %s", dump_path)
+        for ch_path in channel_dump_paths:
+            logger.info("Audio buffer channel WAV dump: %s", ch_path)
         st.audio_buffer_has_data = False
+        st.audio_buffer_chunk_count = 0
+        st.audio_buffer_total_bytes = 0
+        st.audio_metric_peak_abs = 0
+        st.audio_metric_sample_count = 0
+        st.audio_metric_sum = 0
+        st.audio_metric_sumsq = 0.0
+        st.audio_debug_pcm.clear()
+        for ch_buf in st.audio_debug_ch_pcm:
+            ch_buf.clear()
         logger.debug("Audio buffer committed")
         return None
+
+    def _maybe_dump_commit_wav(self, conn_id: str) -> str | None:
+        st = self._state(conn_id)
+        if not st.audio_debug_pcm:
+            return None
+        if os.getenv("S2S_DUMP_COMMIT_WAV", "1").strip().lower() in {"0", "false", "no", "off"}:
+            return None
+
+        out_dir = os.getenv("S2S_DUMP_COMMIT_WAV_DIR", "tmp/realtime_debug_wav").strip() or "tmp/realtime_debug_wav"
+        path_dir = Path(out_dir)
+        path_dir.mkdir(parents=True, exist_ok=True)
+
+        st.audio_debug_dump_index += 1
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        filename = f"{conn_id}_commit_{st.audio_debug_dump_index:04d}_{ts}.wav"
+        wav_path = path_dir / filename
+
+        with wave.open(str(wav_path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(BYTES_PER_SAMPLE)
+            wf.setframerate(PIPELINE_SAMPLE_RATE)
+            wf.writeframes(bytes(st.audio_debug_pcm))
+
+        return str(wav_path)
+
+    def _maybe_dump_commit_channel_wavs(self, conn_id: str) -> list[str]:
+        st = self._state(conn_id)
+        if not any(st.audio_debug_ch_pcm):
+            return []
+        if os.getenv("S2S_DUMP_COMMIT_CHANNEL_WAV", "1").strip().lower() in {"0", "false", "no", "off"}:
+            return []
+
+        out_dir = os.getenv("S2S_DUMP_COMMIT_WAV_DIR", "tmp/realtime_debug_wav").strip() or "tmp/realtime_debug_wav"
+        path_dir = Path(out_dir)
+        path_dir.mkdir(parents=True, exist_ok=True)
+
+        st.audio_debug_dump_index += 1
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        paths: list[str] = []
+        for ch, ch_pcm in enumerate(st.audio_debug_ch_pcm):
+            if not ch_pcm:
+                continue
+            filename = f"{conn_id}_commit_{st.audio_debug_dump_index:04d}_{ts}_ch{ch}.wav"
+            wav_path = path_dir / filename
+            with wave.open(str(wav_path), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(BYTES_PER_SAMPLE)
+                wf.setframerate(st.audio_debug_ch_rate or PIPELINE_SAMPLE_RATE)
+                wf.writeframes(bytes(ch_pcm))
+            paths.append(str(wav_path))
+        return paths
 
     # ── Pipeline event handlers ────────────────────
 

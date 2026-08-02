@@ -21,6 +21,7 @@ from openai.types.realtime import (
 
 from speech_to_speech.api.openai_realtime.pipeline_unit import PipelineUnit, SessionState
 from speech_to_speech.api.openai_realtime.service import (
+    DebugInputAudioChannelsAppendEvent,
     PIPELINE_SAMPLE_RATE,
     build_error_event,
 )
@@ -353,6 +354,19 @@ async def _dispatch_client_event(
         rt_cfg = service._state(session_id).runtime_config
         for chunk in chunks:
             unit.input_queue.put((chunk, rt_cfg))
+
+    elif isinstance(event, DebugInputAudioChannelsAppendEvent):
+        if transport_kind == "webrtc":
+            await transport.send_events(
+                [
+                    service.make_error(
+                        "debug.input_audio_channels.append is only supported on the WebSocket transport.",
+                        "invalid_event_for_transport",
+                    )
+                ]
+            )
+            return
+        service.handle_debug_audio_channels_append(session_id, event)
 
     elif isinstance(event, InputAudioBufferCommitEvent):
         err = service.handle_audio_commit(session_id)

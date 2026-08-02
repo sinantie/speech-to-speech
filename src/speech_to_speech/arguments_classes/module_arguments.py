@@ -70,3 +70,56 @@ class ModuleArguments:
             "num_pipelines; further connections are rejected. Only valid for --mode realtime. Default is 1."
         },
     )
+    greek_stt_rewriter: bool = field(
+        default=False,
+        metadata={
+            "help": "Enable optional Greek STT post-correction using a small OpenAI-compatible chat model. "
+            "Runs after STT and before LLM response generation. Default is false."
+        },
+    )
+    greek_stt_rewriter_model_name: Optional[str] = field(
+        default=None,
+        metadata={
+            "help": "Model name for Greek STT post-correction (OpenAI-compatible chat completions). "
+            "Required when --greek_stt_rewriter is enabled."
+        },
+    )
+    greek_stt_rewriter_base_url: Optional[str] = field(
+        default=None,
+        metadata={
+            "help": "Optional base URL for the Greek STT rewriter model endpoint. "
+            "If unset, falls back to responses-api base URL."
+        },
+    )
+    greek_stt_rewriter_api_key: Optional[str] = field(
+        default=None,
+        metadata={
+            "help": "Optional API key for the Greek STT rewriter model endpoint. "
+            "If unset, falls back to responses-api API key."
+        },
+    )
+    greek_stt_rewriter_timeout_s: float = field(
+        default=3.0,
+        metadata={
+            "help": "Per-request timeout in seconds for the Greek STT rewriter call. Default is 3.0."
+        },
+    )
+    greek_stt_rewriter_min_chars: int = field(
+        default=12,
+        metadata={
+            "help": "Skip Greek STT rewriting for very short transcripts (cost/latency guard). Default is 12."
+        },
+    )
+    greek_stt_rewriter_min_similarity: float = field(
+        default=0.72,
+        metadata={
+            "help": "Minimum similarity ratio (0..1) between original and rewritten transcript to accept the rewrite. "
+            "Lower values allow more aggressive rewrites. Default is 0.72."
+        },
+    )
+    greek_stt_rewriter_stats_every: int = field(
+        default=20,
+        metadata={
+            "help": "Emit Greek rewriter aggregate stats every N rewrite attempts in debug logs. Default is 20."
+        },
+    )

@@ -1,0 +1,177 @@
+menu "Realtime PTT Client"
+
+config REALTIME_WIFI_SSID
+    string "Wi-Fi SSID"
+    default "Huawei_nFuT7A"
+
+config REALTIME_WIFI_PASSWORD
+    string "Wi-Fi Password"
+    default "je67vNKJ"
+
+config REALTIME_WS_URL
+    string "Realtime WebSocket URL"
+    default "ws://192.168.1.16:8765/v1/realtime"
+
+config REALTIME_API_TOKEN
+    string "Realtime API Bearer token (optional)"
+    default ""
+
+config REALTIME_DEVICE_NAME
+    string "Device name"
+    default "esp32s3-ptt"
+
+config REALTIME_BUTTON_GPIO
+    int "PTT button GPIO"
+    default 0
+
+config REALTIME_BUTTON_ACTIVE_LOW
+    bool "PTT button is active low"
+    default y
+
+config REALTIME_I2S_PORT
+    int "I2S port for microphone capture"
+    default 0
+
+config REALTIME_I2S_MCLK_GPIO
+    int "I2S MCLK GPIO (codec/master clock)"
+    default 12
+
+config REALTIME_I2S_BCLK_GPIO
+    int "I2S BCLK GPIO (mic)"
+    default 13
+
+config REALTIME_I2S_WS_GPIO
+    int "I2S WS/LRCLK GPIO (mic)"
+    default 14
+
+config REALTIME_I2S_DIN_GPIO
+    int "I2S DIN GPIO (mic data into ESP32)"
+    default 16
+
+config REALTIME_I2S_DOUT_GPIO
+    int "I2S DOUT GPIO (ESP32 data out, used for playback path)"
+    default 15
+
+choice REALTIME_I2S_FORMAT_CHOICE
+    prompt "I2S wire format"
+    default REALTIME_I2S_FORMAT_PHILIPS
+
+config REALTIME_I2S_FORMAT_PHILIPS
+    bool "Philips (standard I2S)"
+
+config REALTIME_I2S_FORMAT_MSB
+    bool "MSB-justified"
+
+config REALTIME_I2S_FORMAT_PCM
+    bool "PCM short"
+
+endchoice
+
+choice REALTIME_I2S_DATA_WIDTH_CHOICE
+    prompt "I2S mic data width"
+    default REALTIME_I2S_DATA_WIDTH_16
+
+config REALTIME_I2S_DATA_WIDTH_16
+    bool "16-bit"
+
+config REALTIME_I2S_DATA_WIDTH_32
+    bool "32-bit"
+
+endchoice
+
+choice REALTIME_CAPTURE_LAYOUT_CHOICE
+    prompt "Mic capture layout"
+    default REALTIME_CAPTURE_LAYOUT_PACKED4X16
+
+config REALTIME_CAPTURE_LAYOUT_PACKED4X16
+    bool "Packed 4x16 in 2x32 (ES7210 demo-style)"
+
+config REALTIME_CAPTURE_LAYOUT_PLAIN
+    bool "Plain PCM (direct mono/stereo samples)"
+
+endchoice
+
+choice REALTIME_PACKED_MIC_CHOICE
+    prompt "Packed layout mic subchannel"
+    default REALTIME_PACKED_MIC_CH1
+
+config REALTIME_PACKED_MIC_CH0
+    bool "CH0 (often AEC/ref)"
+
+config REALTIME_PACKED_MIC_CH1
+    bool "CH1 (mic candidate)"
+
+config REALTIME_PACKED_MIC_CH2
+    bool "CH2 (often null)"
+
+config REALTIME_PACKED_MIC_CH3
+    bool "CH3 (mic candidate)"
+
+endchoice
+
+config REALTIME_ES7210_INIT
+    bool "Initialize ES7210 over I2C at boot"
+    default y
+
+config REALTIME_I2C_PORT
+    int "I2C port for audio codecs"
+    default 0
+
+config REALTIME_I2C_SCL_GPIO
+    int "I2C SCL GPIO for codecs"
+    default 10
+
+config REALTIME_I2C_SDA_GPIO
+    int "I2C SDA GPIO for codecs"
+    default 11
+
+config REALTIME_ES7210_I2C_ADDR
+    hex "ES7210 I2C 7-bit address"
+    default 0x40
+
+choice REALTIME_I2S_SLOT_CHOICE
+    prompt "I2S slot for mono mic capture"
+    default REALTIME_I2S_SLOT_LEFT
+
+config REALTIME_I2S_SLOT_LEFT
+    bool "Left slot"
+
+config REALTIME_I2S_SLOT_RIGHT
+    bool "Right slot"
+
+endchoice
+
+choice REALTIME_I2S_PICK_CHOICE
+    prompt "I2S channel pick strategy"
+    default REALTIME_I2S_PICK_MAXABS
+
+config REALTIME_I2S_PICK_LEFT
+    bool "Use left channel samples"
+
+config REALTIME_I2S_PICK_RIGHT
+    bool "Use right channel samples"
+
+config REALTIME_I2S_PICK_MAXABS
+    bool "Use channel with larger absolute amplitude"
+
+endchoice
+
+choice REALTIME_I2S_LANE_CHOICE
+    prompt "I2S 16-bit lane extraction"
+    default REALTIME_I2S_LANE_SHIFT8
+
+config REALTIME_I2S_LANE_AUTO
+    bool "Auto-detect (prefer high16, fallback low16)"
+
+config REALTIME_I2S_LANE_HIGH16
+    bool "Force high16"
+
+config REALTIME_I2S_LANE_LOW16
+    bool "Force low16"
+
+config REALTIME_I2S_LANE_SHIFT8
+    bool "Force signed shift8 (24-bit left-justified)"
+
+endchoice
+
+endmenu

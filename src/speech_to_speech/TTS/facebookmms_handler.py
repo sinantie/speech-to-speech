@@ -70,7 +70,7 @@ class FacebookMMSTTSHandler(BaseHandler[TTSIn, TTSOut]):
         should_listen: Event,
         device: str = "cuda",
         torch_dtype: str = "float32",
-        language: str = "en",
+        tts_language: str = "el",
         stream: bool = True,
         chunk_size: int = 512,
         cancel_scope: CancelScope | None = None,
@@ -84,7 +84,7 @@ class FacebookMMSTTSHandler(BaseHandler[TTSIn, TTSOut]):
         self.torch_dtype = getattr(torch, torch_dtype)
         self.stream = stream
         self.chunk_size = chunk_size
-        self.language = language
+        self.language = tts_language
 
         self._initial_language = self.language
         self.load_model(self.language)

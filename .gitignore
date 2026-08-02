@@ -229,3 +229,7 @@ dmypy.json
 cover/
 .tox/
 uv.lock
+
+tmp/
+mlx_models/
+.vscode/

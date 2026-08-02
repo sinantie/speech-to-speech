@@ -64,6 +64,7 @@ SUPPORTED_LANGUAGES = [
     "et",
     "lv",
     "lt",
+    "el"
 ]
 
 # Lingua uses "nb" (Bokmål) for Norwegian instead of "no"

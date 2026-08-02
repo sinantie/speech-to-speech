@@ -544,6 +544,16 @@ def _build_realtime_pipeline_unit(
         transcription_notifier_setup={
             "text_output_queue": text_output_queue,
             "should_listen": should_listen,
+            "greek_stt_rewriter": module_kwargs.greek_stt_rewriter,
+            "greek_stt_rewriter_model_name": module_kwargs.greek_stt_rewriter_model_name,
+            "greek_stt_rewriter_base_url": module_kwargs.greek_stt_rewriter_base_url
+            or vars(responses_api_kw).get("base_url"),
+            "greek_stt_rewriter_api_key": module_kwargs.greek_stt_rewriter_api_key
+            or vars(responses_api_kw).get("api_key"),
+            "greek_stt_rewriter_timeout_s": module_kwargs.greek_stt_rewriter_timeout_s,
+            "greek_stt_rewriter_min_chars": module_kwargs.greek_stt_rewriter_min_chars,
+            "greek_stt_rewriter_min_similarity": module_kwargs.greek_stt_rewriter_min_similarity,
+            "greek_stt_rewriter_stats_every": module_kwargs.greek_stt_rewriter_stats_every,
         },
         module_kwargs=module_kwargs,
         vad_handler_kwargs=vad_kw,
@@ -707,6 +717,16 @@ def build_pipeline(
     transcription_notifier_setup: dict[str, Any] = {
         "text_output_queue": text_output_queue,
         "should_listen": should_listen,
+        "greek_stt_rewriter": module_kwargs.greek_stt_rewriter,
+        "greek_stt_rewriter_model_name": module_kwargs.greek_stt_rewriter_model_name,
+        "greek_stt_rewriter_base_url": module_kwargs.greek_stt_rewriter_base_url
+        or vars(responses_api_language_model_handler_kwargs).get("base_url"),
+        "greek_stt_rewriter_api_key": module_kwargs.greek_stt_rewriter_api_key
+        or vars(responses_api_language_model_handler_kwargs).get("api_key"),
+        "greek_stt_rewriter_timeout_s": module_kwargs.greek_stt_rewriter_timeout_s,
+        "greek_stt_rewriter_min_chars": module_kwargs.greek_stt_rewriter_min_chars,
+        "greek_stt_rewriter_min_similarity": module_kwargs.greek_stt_rewriter_min_similarity,
+        "greek_stt_rewriter_stats_every": module_kwargs.greek_stt_rewriter_stats_every,
         "runtime_config": RuntimeConfig(
             chat=Chat(_lm_vars.get("chat_size", 30)),
             session=RealtimeSessionCreateRequest(

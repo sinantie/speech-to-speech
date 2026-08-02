@@ -66,8 +66,18 @@ CHUNK_SIZE_BYTES = CHUNK_SAMPLES * BYTES_PER_SAMPLE
 _ResponseStatus = Literal["completed", "cancelled", "failed", "incomplete", "in_progress"]
 _StatusReason = Literal["turn_detected", "client_cancelled", "max_output_tokens", "content_filter"]
 
+
+class DebugInputAudioChannelsAppendEvent(BaseModel):
+    """Debug-only client event carrying interleaved multi-channel PCM16 audio."""
+
+    type: Literal["debug.input_audio_channels.append"]
+    audio: str
+    channels: int = 4
+    sample_rate: int = PIPELINE_SAMPLE_RATE
+
 _EVENT_TYPE_TO_MODEL: dict[str, type[BaseModel]] = {
     "input_audio_buffer.append": InputAudioBufferAppendEvent,
+    "debug.input_audio_channels.append": DebugInputAudioChannelsAppendEvent,
     "input_audio_buffer.commit": InputAudioBufferCommitEvent,
     "output_audio_buffer.clear": OutputAudioBufferClearEvent,
     "session.update": SessionUpdateEvent,
@@ -78,6 +88,7 @@ _EVENT_TYPE_TO_MODEL: dict[str, type[BaseModel]] = {
 
 ClientEvent = Union[
     InputAudioBufferAppendEvent,
+    DebugInputAudioChannelsAppendEvent,
     InputAudioBufferCommitEvent,
     OutputAudioBufferClearEvent,
     SessionUpdateEvent,
@@ -164,6 +175,18 @@ class ConnState(BaseModel):
     response_pending: bool = False
     audio_buffer_has_data: bool = False
     audio_remainder: bytes = b""
+    audio_buffer_chunk_count: int = 0
+    audio_buffer_total_bytes: int = 0
+    audio_metric_peak_abs: int = 0
+    audio_metric_sample_count: int = 0
+    audio_metric_sum: int = 0
+    audio_metric_sumsq: float = 0.0
+    audio_debug_pcm: bytearray = Field(default_factory=bytearray)
+    audio_debug_ch_pcm: list[bytearray] = Field(
+        default_factory=lambda: [bytearray(), bytearray(), bytearray(), bytearray()]
+    )
+    audio_debug_ch_rate: int = PIPELINE_SAMPLE_RATE
+    audio_debug_dump_index: int = 0
     current_response_id: Optional[str] = None
     current_item_id: Optional[str] = None
     content_index: int = 0
@@ -290,6 +313,9 @@ class RealtimeService:
 
     def handle_audio_append(self, conn_id: str, event: InputAudioBufferAppendEvent) -> list[bytes]:
         return self.audio.handle_audio_append(conn_id, event)
+
+    def handle_debug_audio_channels_append(self, conn_id: str, event: DebugInputAudioChannelsAppendEvent) -> None:
+        self.audio.handle_debug_audio_channels_append(conn_id, event)
 
     def append_pcm(self, conn_id: str, pcm_bytes: bytes, src_rate: int) -> list[bytes]:
         return self.audio.append_pcm(conn_id, pcm_bytes, src_rate)

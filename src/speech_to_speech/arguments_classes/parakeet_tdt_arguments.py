@@ -31,7 +31,7 @@ class ParakeetTDTSTTHandlerArguments:
         metadata={"help": "Compute type for the model. Options: 'float16', 'float32'. Default is 'float16'."},
     )
     parakeet_tdt_language: Optional[str] = field(
-        default=None,
+        default="el",
         metadata={
             "help": "Target language code for transcription. If not specified, the model will "
             "auto-detect the language. Supports 25 European languages."
